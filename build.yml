@@ -1,1 +1,31 @@
-bmFtZTogQnVpbGQgSGFkaSBUZWxlZ3JhbQpvbjoKICB3b3JrZmxvd19kaXNwYXRjaDoKICBwdXNoOgogICAgYnJhbmNoZXM6IFttYWluXQogICAgcGF0aHM6IFsnLmdpdGh1Yi93b3JrZmxvd3MvYnVpbGQueW1sJywgJ2hhZGkucGF0Y2gnXQpqb2JzOgogIGJ1aWxkOgogICAgcnVucy1vbjogdWJ1bnR1LWxhdGVzdAogICAgdGltZW91dC1taW51dGVzOiAxMjAKICAgIHN0ZXBzOgogICAgICAtIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKICAgICAgLSBuYW1lOiBDbG9uZSBUZWxlZ3JhbSBBbmRyb2lkIHNvdXJjZQogICAgICAgIHJ1bjogZ2l0IGNsb25lIC0tZGVwdGggMSAtLXJlY3Vyc2Utc3VibW9kdWxlcyAtLXNoYWxsb3ctc3VibW9kdWxlcyBodHRwczovL2dpdGh1Yi5jb20vRHJLTE8vVGVsZWdyYW0uZ2l0IHRnCiAgICAgIC0gbmFtZTogQXBwbHkgSGFkaSBwYXRjaCAoZ2hvc3QgbW9kZSwgYW50aS1kZWxldGUsIGFybXY3KQogICAgICAgIHJ1bjogY2QgdGcgJiYgZ2l0IGFwcGx5IC4uL2hhZGkucGF0Y2gKICAgICAgLSB1c2VzOiBhY3Rpb25zL3NldHVwLWphdmFAdjQKICAgICAgICB3aXRoOgogICAgICAgICAgZGlzdHJpYnV0aW9uOiB0ZW11cmluCiAgICAgICAgICBqYXZhLXZlcnNpb246ICcxNycKICAgICAgLSBuYW1lOiBJbnN0YWxsIFNESy9OREsKICAgICAgICBydW46IHwKICAgICAgICAgIHllcyB8ICRBTkRST0lEX0hPTUUvY21kbGluZS10b29scy9sYXRlc3QvYmluL3Nka21hbmFnZXIgLS1saWNlbnNlcyA+L2Rldi9udWxsIHx8IHRydWUKICAgICAgICAgICRBTkRST0lEX0hPTUUvY21kbGluZS10b29scy9sYXRlc3QvYmluL3Nka21hbmFnZXIgInBsYXRmb3JtczthbmRyb2lkLTM2IiAiYnVpbGQtdG9vbHM7MzYuMC4wIiAibmRrOzI3LjIuMTI0NzkwMTgiICJjbWFrZTszLjIyLjEiCiAgICAgIC0gbmFtZTogQnVpbGQgYXJtdjcgc3RhbmRhbG9uZSBBUEsKICAgICAgICBydW46IGNkIHRnICYmIC4vZ3JhZGxldyA6VE1lc3NhZ2VzUHJval9BcHBTdGFuZGFsb25lOmFzc2VtYmxlQXJtdjdTdGFuZGFsb25lIC0tc3RhY2t0cmFjZQogICAgICAtIHVzZXM6IGFjdGlvbnMvdXBsb2FkLWFydGlmYWN0QHY0CiAgICAgICAgd2l0aDoKICAgICAgICAgIG5hbWU6IGhhZGktdGVsZWdyYW0tYXJtdjcKICAgICAgICAgIHBhdGg6IHRnL1RNZXNzYWdlc1Byb2pfQXBwU3RhbmRhbG9uZS9idWlsZC9vdXRwdXRzL2Fway8qKi8qLmFwawogICAgICAgICAgaWYtbm8tZmlsZXMtZm91bmQ6IGVycm9yCg==
+name: Build Hadi Telegram
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build.yml', 'hadi.patch']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone Telegram Android source
+        run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DrKLO/Telegram.git tg
+      - name: Apply Hadi patch (ghost mode, anti-delete, armv7)
+        run: cd tg && git apply ../hadi.patch
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK/NDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build armv7 standalone APK
+        run: cd tg && ./gradlew :TMessagesProj_AppStandalone:assembleArmv7Standalone --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadi-telegram-armv7
+          path: tg/TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          if-no-files-found: error
