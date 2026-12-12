@@ -10,7 +10,7 @@ jobs:
       - name: Clone Telegram Android source
         run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DrKLO/Telegram.git tg
       - name: Apply Hadi patch
-        run: cd tg && git apply ../hadi.patch
+        run: cd tg && base64 -d ../hadi.patch | git apply
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
