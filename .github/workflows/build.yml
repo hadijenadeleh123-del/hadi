@@ -1,17 +1,16 @@
 name: Build Hadi Telegram
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 1
+      - name: Clone Telegram Android source
+        run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DrKLO/Telegram.git tg
+      - name: Apply Hadi patch
+        run: cd tg && git apply ../hadi.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,8 +19,8 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-      - name: Build armv7 standalone APK
-        run: ./gradlew :TMessagesProj_AppStandalone:assembleArmv7Standalone --stacktrace
+      - name: Build APK
+        run: cd tg && ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --stacktrace 2>&1 | tee ../build.log; test ${PIPESTATUS[0]} -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -30,6 +29,6 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: hadi-telegram-armv7
-          path: TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          name: hadi-telegram
+          path: tg/TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
           if-no-files-found: error
