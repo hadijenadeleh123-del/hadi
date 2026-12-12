@@ -11,6 +11,24 @@ jobs:
         run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/DrKLO/Telegram.git tg
       - name: Apply Hadi patch
         run: cd tg && base64 -d ../hadi.patch | git apply
+      - name: Inject Telegram API credentials
+        env:
+          TG_APP_ID: ${{ secrets.TG_APP_ID }}
+          TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
+        run: |
+          if [ -z "$TG_APP_ID" ] || [ -z "$TG_APP_HASH" ]; then
+            echo "::error::TG_APP_ID and TG_APP_HASH secrets are required"
+            exit 1
+          fi
+          file="tg/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          if [ ! -f "$file" ]; then
+            echo "::error::BuildVars.java not found at $file"
+            exit 1
+          fi
+          sed -i -E "s/(APP_ID[[:space:]]*=[[:space:]]*)[0-9]+/\1$TG_APP_ID/" "$file"
+          sed -i -E "s/(APP_HASH[[:space:]]*=[[:space:]]*\")[^\"]*\"/\1$TG_APP_HASH\"/" "$file"
+          grep -Eq "APP_ID[[:space:]]*=[[:space:]]*$TG_APP_ID" "$file" || { echo "::error::Failed to inject APP_ID into BuildVars.java"; exit 1; }
+          grep -Eq "APP_HASH[[:space:]]*=[[:space:]]*\"$TG_APP_HASH\"" "$file" || { echo "::error::Failed to inject APP_HASH into BuildVars.java"; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
